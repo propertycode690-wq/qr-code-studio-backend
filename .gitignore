@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+
+
+# Runtime files
+tmp/
+temp/
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage and testing
+coverage/
+
+# Build output
+dist/
+build/
+
+
+
+# Local uploads (only if generated locally)
+uploads/
