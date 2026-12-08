@@ -92,6 +92,39 @@ export function validateQrPayload(req, res, next) {
     });
   }
 
+  const fromDate = typeof body.from_date === 'string' ? body.from_date.trim() : '';
+  if (!fromDate) {
+    errors.push({ field: 'from_date', message: 'From Date is required.' });
+  } else if (!isValidCalendarDate(fromDate)) {
+    errors.push({
+      field: 'from_date',
+      message: 'From Date must be a valid date (YYYY-MM-DD).',
+    });
+  }
+
+  const toDate = typeof body.to_date === 'string' ? body.to_date.trim() : '';
+  if (!toDate) {
+    errors.push({ field: 'to_date', message: 'To Date is required.' });
+  } else if (!isValidCalendarDate(toDate)) {
+    errors.push({
+      field: 'to_date',
+      message: 'To Date must be a valid date (YYYY-MM-DD).',
+    });
+  }
+
+  if (
+    fromDate &&
+    toDate &&
+    isValidCalendarDate(fromDate) &&
+    isValidCalendarDate(toDate) &&
+    toDate < fromDate
+  ) {
+    errors.push({
+      field: 'to_date',
+      message: 'To Date cannot be earlier than From Date.',
+    });
+  }
+
   if (errors.length > 0) {
     return res.status(400).json({
       success: false,
@@ -106,6 +139,8 @@ export function validateQrPayload(req, res, next) {
     opening_balance: openingBalance,
     closing_balance: closingBalance,
     report_generation_date: reportDate,
+    from_date: fromDate,
+    to_date: toDate,
   };
 
   return next();

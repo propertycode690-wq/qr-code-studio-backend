@@ -8,6 +8,8 @@ const SELECT_FIELDS = `
   opening_balance,
   closing_balance,
   DATE_FORMAT(report_generation_date, '%Y-%m-%d') AS report_generation_date,
+  DATE_FORMAT(from_date, '%Y-%m-%d') AS from_date,
+  DATE_FORMAT(to_date, '%Y-%m-%d') AS to_date,
   status,
   created_by,
   created_at,
@@ -53,6 +55,8 @@ export async function createQrRecord({
   opening_balance,
   closing_balance,
   report_generation_date,
+  from_date,
+  to_date,
   created_by,
 }) {
   const [result] = await pool.execute(
@@ -63,9 +67,11 @@ export async function createQrRecord({
        opening_balance,
        closing_balance,
        report_generation_date,
+       from_date,
+       to_date,
        status,
        created_by
-     ) VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
     [
       unique_qr_id,
       account_number,
@@ -73,6 +79,8 @@ export async function createQrRecord({
       opening_balance,
       closing_balance,
       report_generation_date,
+      from_date || null,
+      to_date || null,
       created_by || null,
     ]
   );
@@ -100,6 +108,8 @@ export async function findPublicQrRecordByToken(uniqueQrId) {
        opening_balance,
        closing_balance,
        DATE_FORMAT(report_generation_date, '%Y-%m-%d') AS report_generation_date,
+       DATE_FORMAT(from_date, '%Y-%m-%d') AS from_date,
+       DATE_FORMAT(to_date, '%Y-%m-%d') AS to_date,
        status,
        updated_at
      FROM qr_records
@@ -168,6 +178,8 @@ export async function updateQrRecordById(
     opening_balance,
     closing_balance,
     report_generation_date,
+    from_date,
+    to_date,
   }
 ) {
   // CRITICAL: Never modify unique_qr_id or created_at.
@@ -179,6 +191,8 @@ export async function updateQrRecordById(
        opening_balance = ?,
        closing_balance = ?,
        report_generation_date = ?,
+       from_date = ?,
+       to_date = ?,
        updated_at = CURRENT_TIMESTAMP
      WHERE id = ?`,
     [
@@ -187,6 +201,8 @@ export async function updateQrRecordById(
       opening_balance,
       closing_balance,
       report_generation_date,
+      from_date || null,
+      to_date || null,
       id,
     ]
   );

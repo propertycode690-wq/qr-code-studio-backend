@@ -160,6 +160,8 @@ export async function getPublicQrByToken(uniqueToken) {
     opening_balance: record.opening_balance,
     closing_balance: record.closing_balance,
     report_generation_date: record.report_generation_date,
+    from_date: record.from_date || null,
+    to_date: record.to_date || null,
     qr_url: buildPublicQrUrl(record.unique_qr_id),
     updated_at: record.updated_at,
   };

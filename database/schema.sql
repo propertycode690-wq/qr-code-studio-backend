@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS `qr_records` (
   `opening_balance` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   `closing_balance` DECIMAL(15, 2) NOT NULL DEFAULT 0.00,
   `report_generation_date` DATE NOT NULL,
+  `from_date` DATE NULL,
+  `to_date` DATE NULL,
   `status` ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   `created_by` BIGINT UNSIGNED NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
