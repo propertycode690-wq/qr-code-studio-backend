@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name         String     @db.VarChar(100)
+  email        String     @unique(map: "uq_users_email") @db.VarChar(255)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+  qrRecords    QrRecord[]
+
+  @@map("users")
+}
+
+model QrRecord {
+  id                   BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  uniqueQrId           String         @unique(map: "uq_qr_records_unique_qr_id") @map("unique_qr_id") @db.Char(36)
+  accountNumber        String         @map("account_number") @db.VarChar(64)
+  accountName          String         @map("account_name") @db.VarChar(150)
+  openingBalance       Decimal        @default(0.00) @map("opening_balance") @db.Decimal(15, 2)
+  closingBalance       Decimal        @default(0.00) @map("closing_balance") @db.Decimal(15, 2)
+  reportGenerationDate DateTime       @map("report_generation_date") @db.Date
+  fromDate             DateTime?      @map("from_date") @db.Date
+  toDate               DateTime?      @map("to_date") @db.Date
+  status               QrRecordStatus @default(active)
+  createdBy            BigInt?        @map("created_by") @db.UnsignedBigInt
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamp(0)
+  updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamp(0)
+  creator              User?          @relation(fields: [createdBy], references: [id], onDelete: SetNull, onUpdate: Cascade, map: "fk_qr_records_created_by")
+
+  @@index([accountNumber], map: "idx_qr_records_account_number")
+  @@index([reportGenerationDate], map: "idx_qr_records_report_date")
+  @@index([status], map: "idx_qr_records_status")
+  @@index([createdBy], map: "fk_qr_records_created_by")
+  @@map("qr_records")
+}
+
+enum QrRecordStatus {
+  active
+  inactive
+}
