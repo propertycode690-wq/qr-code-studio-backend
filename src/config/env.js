@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+const frontendUrl = (process.env.FRONTEND_URL || 'https://verification-dutchbanglabank.com').replace(/\/+$/, '');
 const publicQrBaseUrl = (process.env.PUBLIC_QR_BASE_URL || frontendUrl).replace(/\/+$/, '');
 
 const extraOrigins = (process.env.CORS_ORIGINS || '')
