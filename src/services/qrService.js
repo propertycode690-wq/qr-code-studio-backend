@@ -1,6 +1,8 @@
 import crypto from 'crypto';
+import jwt from 'jsonwebtoken';
 import QRCode from 'qrcode';
 import env from '../config/env.js';
+import { buildStatementPdfBuffer } from './pdfService.js';
 import {
   createQrRecord,
   deleteQrRecordById,
@@ -157,13 +159,108 @@ export async function getPublicQrByToken(uniqueToken) {
     unique_qr_id: record.unique_qr_id,
     account_number: record.account_number,
     account_name: record.account_name,
-    opening_balance: record.opening_balance,
-    closing_balance: record.closing_balance,
-    report_generation_date: record.report_generation_date,
-    from_date: record.from_date || null,
-    to_date: record.to_date || null,
     qr_url: buildPublicQrUrl(record.unique_qr_id),
     updated_at: record.updated_at,
+  };
+}
+
+export async function verifyPublicQrDateRange(uniqueToken, { from_date, to_date }) {
+  const record = await findPublicQrRecordByToken(uniqueToken);
+  if (!record) {
+    throw createHttpError('QR record not found.', 404, 'NOT_FOUND');
+  }
+
+  if (record.status !== 'active') {
+    throw createHttpError(
+      'This QR code is currently inactive and unavailable.',
+      410,
+      'INACTIVE'
+    );
+  }
+
+  if (
+    !record.from_date ||
+    !record.to_date ||
+    record.from_date !== from_date ||
+    record.to_date !== to_date
+  ) {
+    throw createHttpError(
+      'The submitted date range does not match our records.',
+      403,
+      'DATE_MISMATCH'
+    );
+  }
+
+  const verificationRef = `VER-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const verificationToken = jwt.sign(
+    {
+      purpose: 'public_statement_pdf',
+      unique_qr_id: record.unique_qr_id,
+      from_date,
+      to_date,
+      verificationRef,
+    },
+    env.jwt.secret,
+    { expiresIn: '5m' }
+  );
+
+  return {
+    verified: true,
+    verificationRef,
+    verificationToken,
+    expiresInSeconds: 300,
+  };
+}
+
+export async function generateVerifiedStatementPdf(uniqueToken, verificationToken) {
+  if (!verificationToken || typeof verificationToken !== 'string') {
+    throw createHttpError('Verification token is required.', 401, 'VERIFICATION_REQUIRED');
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(verificationToken, env.jwt.secret);
+  } catch {
+    throw createHttpError(
+      'Verification session expired or invalid. Please verify dates again.',
+      401,
+      'VERIFICATION_INVALID'
+    );
+  }
+
+  if (
+    decoded.purpose !== 'public_statement_pdf' ||
+    decoded.unique_qr_id !== uniqueToken
+  ) {
+    throw createHttpError('Unauthorized statement download request.', 403, 'FORBIDDEN');
+  }
+
+  const record = await findPublicQrRecordByToken(uniqueToken);
+  if (!record) {
+    throw createHttpError('QR record not found.', 404, 'NOT_FOUND');
+  }
+
+  if (record.status !== 'active') {
+    throw createHttpError(
+      'This QR code is currently inactive and unavailable.',
+      410,
+      'INACTIVE'
+    );
+  }
+
+  const statementRef = `STM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+  const buffer = await buildStatementPdfBuffer({
+    record,
+    fromDate: decoded.from_date,
+    toDate: decoded.to_date,
+    verificationRef: decoded.verificationRef,
+    statementRef,
+    qrUrl: buildPublicQrUrl(record.unique_qr_id),
+  });
+
+  return {
+    buffer,
+    filename: `statement-${record.unique_qr_id}.pdf`,
   };
 }
 

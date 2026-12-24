@@ -188,3 +188,36 @@ export function validateUniqueTokenParam(req, res, next) {
   req.uniqueToken = token.toLowerCase();
   return next();
 }
+
+export function validatePublicVerifyPayload(req, res, next) {
+  const body = req.body || {};
+  const fromDate = typeof body.from_date === 'string' ? body.from_date.trim() : '';
+  const toDate = typeof body.to_date === 'string' ? body.to_date.trim() : '';
+
+  if (!fromDate || !isValidCalendarDate(fromDate)) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_DATE',
+      message: 'From Date must be a valid calendar date (YYYY-MM-DD).',
+    });
+  }
+
+  if (!toDate || !isValidCalendarDate(toDate)) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_DATE',
+      message: 'To Date must be a valid calendar date (YYYY-MM-DD).',
+    });
+  }
+
+  if (toDate < fromDate) {
+    return res.status(400).json({
+      success: false,
+      code: 'INVALID_DATE_RANGE',
+      message: 'To Date cannot be earlier than From Date.',
+    });
+  }
+
+  req.verifiedDateRange = { from_date: fromDate, to_date: toDate };
+  return next();
+}

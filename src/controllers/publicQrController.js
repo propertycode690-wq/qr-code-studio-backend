@@ -1,4 +1,9 @@
-import { getPublicQrByToken, getPublicQrPngByToken } from '../services/qrService.js';
+import {
+  generateVerifiedStatementPdf,
+  getPublicQrByToken,
+  getPublicQrPngByToken,
+  verifyPublicQrDateRange,
+} from '../services/qrService.js';
 
 export async function getPublicQr(req, res, next) {
   try {
@@ -13,6 +18,45 @@ export async function getPublicQr(req, res, next) {
       message: 'Public QR record retrieved successfully.',
       data: record,
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function verifyPublicQrDates(req, res, next) {
+  try {
+    const result = await verifyPublicQrDateRange(req.uniqueToken, req.verifiedDateRange);
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json({
+      success: true,
+      message: 'Date range verified successfully.',
+      data: result,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function downloadPublicStatementPdf(req, res, next) {
+  try {
+    const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
+    const authHeader = req.headers.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const verificationToken = queryToken || bearerToken;
+
+    const { buffer, filename } = await generateVerifiedStatementPdf(
+      req.uniqueToken,
+      verificationToken
+    );
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+
+    return res.status(200).send(buffer);
   } catch (error) {
     return next(error);
   }
