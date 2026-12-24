@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import PDFDocument from 'pdfkit';
 
 function formatDdMmYyyy(isoDate) {
@@ -6,13 +7,14 @@ function formatDdMmYyyy(isoDate) {
   return `${d}-${m}-${y}`;
 }
 
-function formatMoney(value) {
+function formatBdtMoney(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return '0.00';
-  return new Intl.NumberFormat('en-US', {
+  if (!Number.isFinite(num)) return 'BDT 0.00';
+  const formatted = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(num);
+  return `BDT ${formatted}`;
 }
 
 function maskAccountNumber(accountNumber) {
@@ -21,6 +23,16 @@ function maskAccountNumber(accountNumber) {
   const visible = str.slice(-4);
   const maskedLen = Math.max(str.length - 4, 4);
   return `${'*'.repeat(maskedLen)}${visible}`;
+}
+
+export function formatShortQrRef(uniqueQrId) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(String(uniqueQrId || ''))
+    .digest('hex')
+    .slice(0, 8)
+    .toUpperCase();
+  return `QR-${digest.slice(0, 4)}-${digest.slice(4, 8)}`;
 }
 
 export function buildStatementPdfBuffer({
@@ -36,7 +48,7 @@ export function buildStatementPdfBuffer({
       size: 'A4',
       margin: 44,
       info: {
-        Title: `Verified Statement Summary - ${record.unique_qr_id}`,
+        Title: `Verified Statement Summary - ${formatShortQrRef(record.unique_qr_id)}`,
         Author: 'QR Studio - Dutch-Bangla Bank PLC',
       },
     });
@@ -57,7 +69,7 @@ export function buildStatementPdfBuffer({
     doc.rect(third * 2, 0, third, 5).fill('#159447');
 
     // Bank Header
-    doc.rect(leftX, 24, contentWidth, 64).fill('#30358D');
+    doc.rect(leftX, 24, contentWidth, 66).fill('#30358D');
     doc
       .fillColor('#FFFFFF')
       .font('Helvetica-Bold')
@@ -67,17 +79,17 @@ export function buildStatementPdfBuffer({
       .fillColor('#D0D4F2')
       .font('Helvetica')
       .fontSize(10)
-      .text('QR Studio · Verified Statement Summary', leftX + 18, 60);
+      .text('QR Studio  ·  Verified Statement Summary', leftX + 18, 61);
 
     // Verification Status Banner
     doc
-      .roundedRect(leftX, 102, contentWidth, 52, 6)
+      .roundedRect(leftX, 104, contentWidth, 52, 6)
       .fillAndStroke('#ECFDF5', '#A7F3D0');
     doc
       .fillColor('#159447')
       .font('Helvetica-Bold')
       .fontSize(11)
-      .text('VERIFICATION SUCCESSFUL', leftX + 16, 113);
+      .text('VERIFICATION SUCCESSFUL', leftX + 16, 115);
     doc
       .fillColor('#334155')
       .font('Helvetica')
@@ -85,14 +97,14 @@ export function buildStatementPdfBuffer({
       .text(
         `Statement Ref: ${statementRef}    |    Verification Ref: ${verificationRef}`,
         leftX + 16,
-        131
+        133
       );
 
     const drawSectionHeader = (title, y) => {
       doc
         .fillColor('#30358D')
         .font('Helvetica-Bold')
-        .fontSize(11)
+        .fontSize(10.5)
         .text(title, leftX, y);
       doc
         .moveTo(leftX, y + 16)
@@ -100,7 +112,7 @@ export function buildStatementPdfBuffer({
         .lineWidth(1)
         .strokeColor('#D9D9D9')
         .stroke();
-      return y + 24;
+      return y + 25;
     };
 
     const drawKeyValueRow = (label, value, y) => {
@@ -108,27 +120,33 @@ export function buildStatementPdfBuffer({
         .fillColor('#595959')
         .font('Helvetica')
         .fontSize(10)
-        .text(label, leftX, y, { width: 200 });
+        .text(label, leftX, y, { width: 210 });
       doc
         .fillColor('#171717')
         .font('Helvetica-Bold')
         .fontSize(10)
-        .text(String(value || '—'), leftX + 210, y, {
-          width: contentWidth - 210,
+        .text(String(value || '—'), leftX + 220, y, {
+          width: contentWidth - 220,
           align: 'right',
         });
-      return y + 22;
+      doc
+        .moveTo(leftX, y + 17)
+        .lineTo(leftX + contentWidth, y + 17)
+        .lineWidth(0.5)
+        .strokeColor('#EFEFEF')
+        .stroke();
+      return y + 24;
     };
 
     // Account Information
-    let y = drawSectionHeader('ACCOUNT INFORMATION', 174);
+    let y = drawSectionHeader('ACCOUNT INFORMATION', 176);
     y = drawKeyValueRow('Account Number (Masked)', maskAccountNumber(record.account_number), y);
     y = drawKeyValueRow('Account Holder Name', record.account_name, y);
 
-    // Financial Information
-    y = drawSectionHeader('FINANCIAL INFORMATION', y + 12);
-    y = drawKeyValueRow('Opening Balance', formatMoney(record.opening_balance), y);
-    y = drawKeyValueRow('Closing Balance', formatMoney(record.closing_balance), y);
+    // Financial Information (Fixed BDT Currency)
+    y = drawSectionHeader('FINANCIAL INFORMATION', y + 14);
+    y = drawKeyValueRow('Opening Balance', formatBdtMoney(record.opening_balance), y);
+    y = drawKeyValueRow('Closing Balance', formatBdtMoney(record.closing_balance), y);
     y = drawKeyValueRow(
       'Report Generation Date',
       formatDdMmYyyy(record.report_generation_date),
@@ -136,14 +154,15 @@ export function buildStatementPdfBuffer({
     );
 
     // Statement Information
-    y = drawSectionHeader('VERIFIED STATEMENT PERIOD', y + 12);
+    y = drawSectionHeader('VERIFIED STATEMENT PERIOD', y + 14);
     y = drawKeyValueRow('Verified From Date', formatDdMmYyyy(fromDate), y);
     y = drawKeyValueRow('Verified To Date', formatDdMmYyyy(toDate), y);
     const todayIso = new Date().toISOString().slice(0, 10);
     y = drawKeyValueRow('Statement Generation Date', formatDdMmYyyy(todayIso), y);
 
     // Verification Footer Box
-    const footerY = Math.max(y + 28, 630);
+    const shortQrRef = formatShortQrRef(record.unique_qr_id);
+    const footerY = Math.max(y + 26, 634);
     doc
       .roundedRect(leftX, footerY, contentWidth, 118, 6)
       .fillAndStroke('#F8FAFC', '#E2E8F0');
@@ -158,7 +177,7 @@ export function buildStatementPdfBuffer({
       .fillColor('#475569')
       .font('Helvetica')
       .fontSize(8.5)
-      .text(`QR Reference UUID: ${record.unique_qr_id}`, leftX + 14, footerY + 30)
+      .text(`QR Reference: ${shortQrRef}`, leftX + 14, footerY + 30)
       .text(`Public Verification URL: ${qrUrl}`, leftX + 14, footerY + 44, {
         width: contentWidth - 28,
       })
